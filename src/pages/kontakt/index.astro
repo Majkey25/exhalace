@@ -304,14 +304,40 @@ const map = lat !== undefined && lng !== undefined ? settings.map_embed : undefi
   const button = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
   if (form && status && button) {
     const say = (text: string, ok: boolean) => {
+      form.querySelector('.field--feedback')?.classList.remove('field--feedback');
       status.textContent = text;
       status.classList.toggle('is-error', !ok);
+    };
+
+    const revealFeedback = () => {
+      // Disabling Submit can move focus to the body. Leave unrelated focus alone.
+      const control =
+        form.querySelector('.field :focus') ??
+        (document.activeElement === document.body || document.activeElement === button
+          ? button
+          : null);
+      if (!control) return;
+      const { offsetTop = 0, height = innerHeight } = window.visualViewport ?? {};
+      const inset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+      const top = Math.max(offsetTop, inset);
+      const bottom = offsetTop + height;
+      const rect = control.getBoundingClientRect();
+      if (rect.top >= bottom || rect.bottom <= top) return;
+      if (status.getBoundingClientRect().bottom <= bottom) return;
+      // Keep the live region mounted. Only move it visually next to an edited field.
+      control.closest('.field')?.classList.add('field--feedback');
+
+      // Reveal a clipped result without pushing the field behind the fixed header.
+      const hidden = Math.ceil(status.getBoundingClientRect().bottom - bottom);
+      const distance = control === button ? hidden : Math.min(hidden, rect.top - top);
+      if (distance > 0) window.scrollBy(0, distance);
     };
     const sent = 'Díky, poptávka dorazila. Ozveme se co nejdřív.';
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const data = Object.fromEntries(new FormData(form)) as Record<string, string>;
+      const submitted = new FormData(form);
+      const data = Object.fromEntries(submitted) as Record<string, string>;
       // Bots fill every field; people never see this one. Pretend it worked.
       if (data._honey) return say(sent, true);
       delete data._honey;
@@ -323,6 +349,7 @@ const map = lat !== undefined && lng !== undefined ? settings.map_embed : undefi
       const deadline = setTimeout(() => controller.abort(), 60_000);
       button.disabled = true;
       button.textContent = 'Odesílám…';
+      say('', true);
       try {
         const res = await fetch(form.dataset.endpoint ?? form.action, {
           method: 'POST',
@@ -332,6 +359,15 @@ const map = lat !== undefined && lng !== undefined ? settings.map_embed : undefi
         });
         const body = (await res.json().catch(() => ({}))) as { success?: string | boolean };
         if (!res.ok || String(body.success) !== 'true') throw new Error(`status ${res.status}`);
+        const current = new FormData(form);
+        const edited = [...submitted].some(([name, value]) => current.get(name) !== value);
+        // A partially entered date still has an empty value in FormData.
+        if (edited || form.matches(':invalid')) {
+          return say(
+            'Původní poptávka odešla. Pozdější změny nebyly odeslány. Pokud je chcete poslat, odešlete formulář znovu.',
+            true,
+          );
+        }
         form.reset();
         say(sent, true);
       } catch {
@@ -340,6 +376,8 @@ const map = lat !== undefined && lng !== undefined ? settings.map_embed : undefi
         clearTimeout(deadline);
         button.disabled = false;
         button.innerHTML = label;
+        // The restored button label can wrap the footer and push the result below the fold.
+        revealFeedback();
       }
     });
   }
@@ -522,11 +560,28 @@ const map = lat !== undefined && lng !== undefined ? settings.map_embed : undefi
     cursor: progress;
   }
 
+  /* Even the reduced-motion transition duration would delay measuring the new grid order. */
+  .form > *,
+  .field {
+    transition-property: none;
+  }
+
+  .form__row:has(.field--feedback) ~ :not(.form__status),
+  .field--feedback ~ :not(.form__status) {
+    order: 1;
+  }
+
   .form__status:not(:empty) {
     padding: 0.85rem 1rem;
     border: 1px solid var(--border-strong);
     border-radius: 0.8rem;
     background: var(--surface);
+  }
+
+  .form:has(.field--feedback) .form__status {
+    padding: 0.65rem 0.8rem;
+    font-size: 0.9375rem;
+    line-height: 1.4;
   }
 
   .form__status.is-error {
@@ -633,6 +688,10 @@ const map = lat !== undefined && lng !== undefined ? settings.map_embed : undefi
   @media (width < 30rem) {
     .form__row {
       grid-template-columns: 1fr;
+    }
+
+    .form__row:has(.field--feedback:first-child) {
+      display: contents;
     }
   }
 
