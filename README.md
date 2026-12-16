@@ -27,6 +27,22 @@ Official website of **Exhalace**, a Czech rock cover band from Jalubí near Uher
 - **Fast by default**: static HTML, no client framework, responsive AVIF/WebP images from the original photos, traced SVG logo and monogram, self-hosted fonts, YouTube only after a click.
 - **Czech details**: Czech collation for the song list, no one-letter prepositions at line ends, correct plural forms.
 
+## Adding a late show
+
+For a concert from 22:00 to 01:00, enter the date on which the performance starts. The calendar export carries the end into the next local day.
+
+```mermaid
+flowchart TD
+    Show["Concert in koncerty.yaml"] --> Timed{"Start time?"}
+    Timed -->|No| Day["All-day calendar entry"]
+    Timed -->|Yes| Local["Interpret times in Prague"]
+    Local --> UTC["Convert start and end to UTC"]
+    Day --> ICS["Downloadable .ics file"]
+    UTC --> ICS
+```
+
+Edit [koncerty.yaml](src/data/koncerty.yaml) through Pages CMS or in the repository. [The calendar writer](src/ics.ts) treats an end time at or before the start as overnight. Import the file into a calendar set to Prague time to check the date on both sides of midnight.
+
 ## Stack
 
 | Layer     | Choice                                                                             |
