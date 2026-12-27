@@ -1,3 +1,4 @@
+import { nextDay } from './calendar';
 import { getCollection, type CollectionEntry } from 'astro:content';
 
 // Read helpers for the YAML content in src/data (all editable in Pages CMS).
@@ -99,13 +100,6 @@ export const dateParts = (iso: string) => {
 };
 
 const eventStatus = { cancelled: 'EventCancelled', postponed: 'EventPostponed' } as const;
-
-/** The calendar day after an ISO date: nextDay('2026-12-31') -> '2027-01-01'. */
-export const nextDay = (date: string) => {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-};
 
 /** schema.org MusicEvent for search engines. */
 export const concertJsonLd = (c: Concert, url: string) => ({
