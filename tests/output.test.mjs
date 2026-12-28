@@ -19,7 +19,16 @@ test('artifact safety checks inspect real output files', async (t) => {
   await mkdir(join(output, '.well-known'), { recursive: true });
   await writeFile(join(output, 'index.html'), '<!doctype html><title>Public site</title>');
   await writeFile(join(output, '.well-known/security.txt'), 'Contact: https://example.com/contact');
-  const run = (path = output) => spawnSync(process.execPath, [checker, path], { encoding: 'utf8' });
+  const run = (path = output) =>
+    spawnSync(process.execPath, [checker, path], {
+      encoding: 'utf8',
+      env: { ...process.env, GITHUB_SHA: 'expected' },
+    });
+  const marker = join(output, 'deploy.json');
+  assert.notEqual(run().status, 0, 'Missing deployment marker must fail');
+  await writeFile(marker, JSON.stringify({ revision: 'stale' }));
+  assert.match(run().stderr, /Unexpected deployment revision/);
+  await writeFile(marker, JSON.stringify({ revision: 'expected' }));
   assert.equal(run().status, 0, 'A normal site with public .well-known files must pass');
 
   for (const name of [

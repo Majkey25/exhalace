@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    # Daily rebuild so past concerts drop off the list without a commit.
+    # Check the live revision and rebuild after a concert or a year change.
     - cron: '17 3 * * *'
   workflow_dispatch:
 
@@ -23,14 +23,44 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      skip: ${{ steps.schedule.outputs.skip }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - if: github.event_name == 'schedule'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: preflight
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.nvmrc
+            /package.json
+            /package-lock.json
+            /scripts/check-deploy.mjs
+            /src/calendar.ts
+      - if: github.event_name == 'schedule'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: preflight/.nvmrc
+      - id: schedule
+        if: github.event_name == 'schedule'
+        working-directory: preflight
+        run: node scripts/check-deploy.mjs
+        env:
+          SITE: ${{ steps.pages.outputs.origin }}
+          BASE: ${{ steps.pages.outputs.base_path }}
+      - if: steps.schedule.outputs.skip == 'true'
+        working-directory: preflight
+        run: npm audit --audit-level=high
+      - if: steps.schedule.outputs.skip != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Site URL and base path come from the Pages settings (custom domain www.exhalace.cz).
-      - uses: withastro/action@a8b97df764791eb61fbf3338ef713b0e61ae05c5 # v6.1.4
+      - if: steps.schedule.outputs.skip != 'true'
+        uses: withastro/action@a8b97df764791eb61fbf3338ef713b0e61ae05c5 # v6.1.4
         with:
           build-cmd: |
             set -euo pipefail
@@ -40,7 +70,7 @@ jobs:
             [[ "$SITE" =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?/?$ ]] || { echo '::error::Invalid Pages origin'; exit 1; }
             npm run format:check
             npm run check
-            npm run build -- --timings --site "$SITE" --base "${BASE:-/}"
+            EXHALACE_BUILD_AT="$(date -u +%FT%TZ)" npm run build -- --timings --site "$SITE" --base "${BASE:-/}"
             node scripts/check-output.mjs
         env:
           SITE: ${{ steps.pages.outputs.origin }}
@@ -49,6 +79,7 @@ jobs:
   deploy:
     name: Deploy
     needs: build
+    if: needs.build.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

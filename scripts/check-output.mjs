@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { lstat, readdir } from 'node:fs/promises';
+import { lstat, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const output = process.argv[2] ?? 'dist';
@@ -21,4 +21,8 @@ async function check(path) {
 
 await check(output);
 assert((await lstat(join(output, 'index.html'))).isFile(), 'Output must contain index.html');
+if (process.env.GITHUB_SHA) {
+  const marker = JSON.parse(await readFile(join(output, 'deploy.json'), 'utf8'));
+  assert.equal(marker.revision, process.env.GITHUB_SHA, 'Unexpected deployment revision');
+}
 console.log(`Output checked: ${output}`);
