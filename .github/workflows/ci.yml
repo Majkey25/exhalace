@@ -39,7 +39,7 @@ jobs:
       - run: npm run format:check
       - run: npm run check
       - run: npm run build -- --timings
-      - run: node --test tests/calendar.test.mjs tests/output.test.mjs
+      - run: node --test tests/calendar.test.mjs tests/output.test.mjs tests/deploy.test.mjs
       - run: node scripts/check-output.mjs
       # Lighthouse on the built site; fails on accessibility, SEO or best-practice regressions
       # and on a performance score below 0.8 (shared runners are noisy, so the bar sits lower).

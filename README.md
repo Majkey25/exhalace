@@ -65,6 +65,11 @@ Edit [koncerty.yaml](src/data/koncerty.yaml) through Pages CMS or in the reposit
 Actions are pinned to commit SHAs and kept current by Dependabot. Workflows run with read-only
 tokens; only the deploy job gets `pages: write`.
 
+Pushes and manual runs always build and deploy. The daily run checks the live `deploy.json`
+and audits the lockfile. It skips the build only when the revision and UTC footer year match
+and no concert has passed its Prague date. A missing marker or a missed deployment triggers
+a full build on the next check.
+
 ## Content and media
 
 Photos, logos, artwork and videos are © Exhalace and are not covered by any open-source licence.

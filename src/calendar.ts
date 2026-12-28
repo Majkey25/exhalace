@@ -1,3 +1,7 @@
+/** Local day used for both the concert archive and the daily deployment check. */
+export const pragueDate = (now: Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(now);
+
 /** The calendar day after an ISO date: nextDay('2026-12-31') -> '2027-01-01'. */
 export const nextDay = (date: string) => {
   const d = new Date(`${date}T00:00:00Z`);

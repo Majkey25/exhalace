@@ -1,4 +1,4 @@
-import { nextDay } from './calendar';
+import { nextDay, pragueDate } from './calendar';
 import { getCollection, type CollectionEntry } from 'astro:content';
 
 // Read helpers for the YAML content in src/data (all editable in Pages CMS).
@@ -43,8 +43,8 @@ const byDate = (a: Concert, b: Concert) =>
   a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '');
 
 /** Concerts split at build time in Czech time; the nightly rebuild moves finished ones. */
-export const getConcerts = async () => {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(new Date());
+export const getConcerts = async (now = new Date()) => {
+  const today = pragueDate(now);
   const taken = new Map<string, number>();
   const all = (await getCollection('koncerty')).sort(byFileOrder).map(({ data }): Concert => {
     const name = data.title ?? data.venue ?? data.city;
